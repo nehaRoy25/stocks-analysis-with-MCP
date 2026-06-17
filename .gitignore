@@ -1,0 +1,29 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+stocks_advisor.py
+stock_advisor_server.py
+stocks_advisor2.py
+stocks_advisor3.py
+stocks_advisor4.py
+stocks_advisor5.py
+stock_advisor3.py
+stocks_helper.py
+stocks_helper6.py
+test_news_client.py
+main.py
+server.py
+server1.py
+server2.py
+demo.ipynb
+news_cache/
+stock_cache/
+advisor_cache/
+*.msi

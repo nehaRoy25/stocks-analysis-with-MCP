@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCP Demo Application</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+        .chat-container, .context-container {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .messages {
+            height: 400px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .message {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .user-message {
+            background: #e3f2fd;
+            margin-left: 20px;
+        }
+        .agent-message {
+            background: #f5f5f5;
+            margin-right: 20px;
+        }
+        .input-container {
+            display: flex;
+            gap: 10px;
+            flex-direction: column;
+        }
+        .input-row {
+            display: flex;
+            gap: 10px;
+        }
+        input[type="text"], select {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 20px;
+            background: #1976d2;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #1565c0;
+        }
+        .context-info {
+            margin-top: 10px;
+        }
+        .resources-list, .prompts-list {
+            margin: 10px 0;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 4px;
+        }
+        .resource-item, .prompt-item {
+            padding: 5px;
+            margin: 5px 0;
+            cursor: pointer;
+        }
+        .resource-item:hover, .prompt-item:hover {
+            background: #e9ecef;
+        }
+    </style>
+</head>
+<body>
+    <h1>MCP Demo Application</h1>
+    <div class="container">
+        <div class="chat-container">
+            <h2>Chat Interface</h2>
+            <div class="messages" id="messages"></div>
+            <div class="input-container">
+                <div class="input-row">
+                    <input type="text" id="userInput" placeholder="Type your message...">
+                    <select id="promptSelect">
+                        <option value="">No prompt template</option>
+                    </select>
+                    <button onclick="sendMessage()">Send</button>
+                </div>
+            </div>
+        </div>
+        <div class="context-container">
+            <h2>System Context</h2>
+            <div class="context-info">
+                <h3>Available Resources</h3>
+                <div id="resourcesList" class="resources-list"></div>
+                
+                <h3>Available Prompts</h3>
+                <div id="promptsList" class="prompts-list"></div>
+                
+                <h3>Current State</h3>
+                <div id="contextState"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = new WebSocket(`ws://${window.location.host}/ws`);
+        let mcp_state = {
+            resources: [],
+            tools: [],
+            prompts: [],
+            context: {}
+        };
+        
+        ws.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            if (data.response) {
+                updateMessages(data.response, 'agent');
+            }
+            if (data.state) {
+                updateState(data.state);
+            }
+        };
+
+        ws.onclose = function() {
+            console.log('WebSocket connection closed');
+        };
+
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            const promptSelect = document.getElementById('promptSelect');
+            const message = input.value.trim();
+            
+            if (message && ws.readyState === WebSocket.OPEN) {
+                const request = {
+                    type: 'query',
+                    content: message,
+                    prompt: promptSelect.value
+                };
+                
+                updateMessages(message, 'user');
+                ws.send(JSON.stringify(request));
+                input.value = '';
+            }
+        }
+
+        function requestResource(resourceName) {
+            if (ws.readyState === WebSocket.OPEN) {
+                const request = {
+                    type: 'resource',
+                    resource: resourceName
+                };
+                ws.send(JSON.stringify(request));
+            }
+        }
+
+        function searchKnowledge(key) {
+            if (ws.readyState === WebSocket.OPEN) {
+                const request = {
+                    type: 'knowledge',
+                    key: key
+                };
+                ws.send(JSON.stringify(request));
+            }
+        }
+
+        function updateMessages(message, sender) {
+            const messagesDiv = document.getElementById('messages');
+            const messageElement = document.createElement('div');
+            messageElement.className = `message ${sender}-message`;
+            messageElement.textContent = message;
+            messagesDiv.appendChild(messageElement);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function updateState(state) {
+            mcp_state = state;
+            
+            // Update resources list
+            const resourcesList = document.getElementById('resourcesList');
+            resourcesList.innerHTML = state.resources.map(resource => `
+                <div class="resource-item" onclick="requestResource('${resource.name}')">
+                    ${resource.name} - ${resource.description || ''}
+                </div>
+            `).join('');
+            
+            // Update prompts list and select
+            const promptsList = document.getElementById('promptsList');
+            promptsList.innerHTML = state.prompts.map(prompt => `
+                <div class="prompt-item">
+                    ${prompt.name} - ${prompt.description || ''}
+                </div>
+            `).join('');
+            
+            const promptSelect = document.getElementById('promptSelect');
+            promptSelect.innerHTML = `
+                <option value="">No prompt template</option>
+                ${state.prompts.map(prompt => `
+                    <option value="${prompt.name}">${prompt.name}</option>
+                `).join('')}
+            `;
+            
+            // Update context state
+            const contextState = document.getElementById('contextState');
+            contextState.innerHTML = `<pre>${JSON.stringify(state.context, null, 2)}</pre>`;
+        }
+
+        // Handle enter key in input
+        document.getElementById('userInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html> 
