@@ -27,3 +27,5 @@ news_cache/
 stock_cache/
 advisor_cache/
 *.msi
+
+.env

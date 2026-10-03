@@ -29,11 +29,9 @@ mcp = FastMCP("Stock Market Server")
 logger = logging.getLogger("StockMarketServer")
 
 # Cache settings
-CACHE_DIR = Path("stock_cache")
+CACHE_DIR = Path(__file__).resolve().parent / "stock_cache"
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
 CACHE_DURATION = 3600  # 1 hour in seconds
-
-# Ensure cache directory exists
-CACHE_DIR.mkdir(exist_ok=True)
 
 # Backup stock data for major stocks
 BACKUP_STOCK_DATA = {
@@ -308,8 +306,8 @@ def get_stock_history(ticker: str, period: str = "1mo", interval: str = "1d") ->
         data['summary'] = {
             'start_date': data['data'][0]['date'],
             'end_date': data['data'][-1]['date'],
-            'price_change': float(hist['Close'][-1] - hist['Close'][0]),
-            'price_change_pct': float((hist['Close'][-1] - hist['Close'][0]) / hist['Close'][0] * 100),
+            'price_change': float(hist['Close'].iloc[-1] - hist['Close'].iloc[0]),
+            'price_change_pct': float((hist['Close'].iloc[-1] - hist['Close'].iloc[0]) / hist['Close'].iloc[0] * 100),
             'avg_volume': float(hist['Volume'].mean()),
             'highest_price': float(hist['High'].max()),
             'lowest_price': float(hist['Low'].min())
@@ -509,39 +507,9 @@ def get_top_nse_stocks(category: str = "gainers") -> str:
 
 if __name__ == "__main__":
     logger.info("Starting Stock Market Server...")
-    
+    socket.setdefaulttimeout(30)
     try:
-        # Set default socket timeout
-        socket.setdefaulttimeout(30)
-        
-        # Configure server settings
-        server_config = {
-            "host": "localhost",
-            "port": 3000,
-            "debug": True
-        }
-        
-        # Initialize server with proper error handling
-        try:
-            # Start the server with stdio transport
-            mcp.run(transport="stdio", **server_config)
-        except Exception as e:
-            logger.error(f"Server connection error: {e}")
-            # Try alternative transport if stdio fails
-            try:
-                logger.info("Attempting to start server with alternative transport...")
-                mcp.run(transport="http", **server_config)
-            except Exception as e2:
-                logger.error(f"Alternative transport failed: {e2}")
-                raise
-        
+        mcp.run(transport="stdio")
     except Exception as e:
-        logger.error(f"Server initialization error: {e}")
+        logger.error(f"Server error: {e}")
         sys.exit(1)
-    finally:
-        # Cleanup on exit
-        logger.info("Shutting down server...")
-        try:
-            mcp.shutdown()
-        except:
-            pass 

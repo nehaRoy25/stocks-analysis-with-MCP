@@ -35,7 +35,8 @@ except Exception as e:
     sys.exit(1)
 
 # Cache settings
-CACHE_DIR = Path("news_cache")
+CACHE_DIR = Path(__file__).resolve().parent / "news_cache"
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
 CACHE_DURATION = 3600  # 1 hour in seconds
 
 # Ensure cache directory exists
